@@ -57,6 +57,7 @@ product_namer/
 ```env
 OPENAI_API_KEY=sk-your-key-here
 OPENAI_MODEL=gpt-4o-mini
+OPENAI_BASE_URL=base-url
 NUM_SUGGESTIONS=5              # 1-20, default 5
 LOG_LEVEL=INFO
 HTTP_TIMEOUT=15
