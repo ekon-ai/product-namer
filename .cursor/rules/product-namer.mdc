@@ -1,0 +1,86 @@
+---
+description: Product Namer agent conventions and constraints
+globs: ["**/*.py"]
+alwaysApply: true
+---
+
+# Product Namer Agent Rules
+
+## Project Overview
+Build an AI agent that generates 5 creative product name suggestions from a web page URL.
+
+## Architecture
+- **Two-module structure**: `agent.py` (HTTP, extraction, orchestration, CLI) and `openai_module.py` (LLM only)
+- **No cross-contamination**: `openai_module.py` must NOT import `requests` or `bs4`; `agent.py` must NOT import `openai` SDK directly
+- **Single responsibility**: Each function does one thing
+
+## Allowed Dependencies (STRICT)
+Runtime:
+- `openai` (SDK only)
+- `requests` (HTTP)
+- `beautifulsoup4` (HTML parsing)
+- `tenacity` (retries)
+- `python-dotenv` (env loading)
+
+Dev:
+- `pytest`, `ruff`, `mypy`, `types-requests`
+
+**FORBIDDEN**: pydantic, langchain, httpx, aiohttp, any async frameworks, any other dependencies.
+
+## Python Standards
+- Python ≥ 3.10
+- `from __future__ import annotations` in every file
+- Full type hints everywhere (mypy --strict clean)
+- Docstrings with Args/Returns/Raises for public functions
+- No `print()` in library code - use `logging` only
+- No bare `except Exception:` - catch specific exceptions
+
+## Error Handling
+- Custom exception hierarchy: `NamerError` → `FetchError`, `ExtractionError`, `LLMError`, `ValidationError`, `ConfigError`
+- Always use `raise ... from exc` to preserve exception chain
+- Log errors at boundaries, not in every function
+- Exit codes: 0 (success), 1 (agent error), 2 (config error)
+
+## Security
+- **NEVER** log API keys, tokens, or full request/response bodies
+- Validate URLs: only `http/https` schemes, require netloc
+- Load secrets via `os.environ` after `load_dotenv()`
+- Fail fast on missing `OPENAI_API_KEY` before any network calls
+
+## HTTP Layer (agent.py)
+- Use `requests.Session` with proper headers (User-Agent, Accept-Language)
+- **Always** set timeout: `timeout=(connect_timeout, read_timeout)`
+- Limit response size (default 3MB)
+- Check Content-Type contains `html` or `xhtml`
+- Handle encoding: `response.encoding = response.apparent_encoding` if missing
+- Retry on: `Timeout`, `ConnectionError`, HTTP 429/500/502/503/504
+- **NO retry** on: 401, 403, 404 (fail immediately)
+- Use tenacity: `wait_random_exponential(multiplier=1, max=10)`, `stop_after_attempt(3)`
+
+## HTML Extraction (agent.py)
+Priority cascade:
+1. `<article>` tag
+2. `<meta itemprop="description">`
+3. `<meta property="og:description">`
+4. `<meta name="description">`
+5. `<h1>` + first 5 `<p>` tags
+6. Fallback: `<body>` text
+
+Pre-processing:
+- Remove: `script`, `style`, `nav`, `header`, `footer`, `aside`, `form`, `noscript`, `svg`, comments
+- Use `get_text(" ", strip=True)`
+- Collapse whitespace: `" ".join(text.split())`
+- Truncate to `max_chars` (default 6000) at sentence boundary
+- **Raise `ExtractionError`** if result < 120 characters
+
+## Configuration
+- **NUM_SUGGESTIONS**: Read from `.env`, validated (1-20, default 5)
+- Pass `num` as parameter through call chain, don't read env in multiple places
+- CLI `--num` flag overrides env var
+- Validate early (fail fast on invalid config)
+
+## LLM Integration (openai_module.py)
+- System prompt must dynamically include the number: "Suggest exactly {num} product name variants..."
+- `suggest_names()` accepts `num: int` parameter
+- Validate `num` bounds at function entry
+- Structured Outputs schema doesn't enforce count - validate in code
