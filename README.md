@@ -168,11 +168,12 @@ for item in result:
 
 ### Environment Variables
 
-All configuration is managed through `.env` file:
+All configuration is managed through `.env` file:OPENAI_BASE_URL=base-url
 
 | Variable | Description | Default | Range |
 |----------|-------------|---------|-------|
 | `OPENAI_API_KEY` | OpenAI API key | **Required** | - |
+| `OPENAI_BASE_URL` | OpenAI BASE URL | **Required** | - |
 | `OPENAI_MODEL` | OpenAI model to use | `gpt-4o-mini` | - |
 | `NUM_SUGGESTIONS` | Number of name suggestions | `5` | 1-20 |
 | `LOG_LEVEL` | Console logging level | `INFO` | DEBUG/INFO/WARNING/ERROR |
